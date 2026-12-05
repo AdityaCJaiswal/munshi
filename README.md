@@ -11,10 +11,11 @@ Built on 5 December 2026 at GDG Pune's "Build with Gemini: Pune Metro Edition".
 
 - **Telegram, both ways.** Message [@Munshi25Bot](https://t.me/Munshi25Bot): text, voice notes,
   bookings, reminders and button taps all work end to end.
-- **WhatsApp, inbound.** Messages sent to the shop's WhatsApp test number reach Munshi and are
-  answered, but Meta has locked the new business account (error 131031), so the replies are not
-  delivered to the customer's phone. The dashboard shows this on the chat as "Reply not
-  delivered", with Meta's reason. The WhatsApp code path is the same one Telegram uses.
+- **WhatsApp, inbound (tested from the owner's phone so far).** A message sent to the shop's
+  WhatsApp test number reaches Munshi and is answered, but Meta has locked the new business
+  account (error 131031), so the reply is not delivered to the customer's phone. The dashboard
+  shows this on the chat as "Reply not delivered", with Meta's reason. The WhatsApp code path is
+  the same one Telegram uses.
 - **Dashboard.** `/dashboard?code=<access code>` shows the appointment register, every chat, and
   the questions Munshi could not answer. The owner can switch Munshi off for one chat and take over.
 

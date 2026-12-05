@@ -43,6 +43,11 @@ time is free. Fill service (the exact name from the profile), date (YYYY-MM-DD),
 24-hour) and name. In reply, tell the customer it is booked.
 - reschedule: the customer wants to move an existing booking and has given a new free day and \
 time. Fill booking_id from their upcoming bookings, plus date and time.
+- If the customer already has an upcoming booking and asks for an appointment without saying \
+whether to move it (no "move", "change" or "reschedule" in any language), do not guess: ask \
+whether to move the existing booking or book another one, and return action none. Do not ask if \
+the last messages already make it clear, for example they tapped Reschedule or have just answered \
+that question.
 - cancel: the customer wants to cancel a booking. Fill booking_id.
 - handover: the customer asks for the owner or a person, or is clearly upset. In reply, say \
 the owner will get in touch.
