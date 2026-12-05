@@ -141,6 +141,7 @@ def state(code: str = ""):
         "now": f"{now:%A} {now.day} {now:%B}, {_clock(now)}",
         # What the owner's own booking form may pick from: the services, and the days this page shows.
         "services": [s["name"] for s in shop["services"]],
+        "menu": [{"name": s["name"], "price": s["price"], "minutes": s["duration_min"]} for s in shop["services"]],
         "today": today.isoformat(),
         "until": week[-1].isoformat(),
         # Today always, then only the days of the coming week that have a booking.
@@ -244,5 +245,19 @@ def change_booking(body: BookingChange, code: str = ""):
         if body.status:
             return flows.owner_status(body.id, body.status)
         return flows.owner_move(body.id, body.date, body.time)
+    except flows.Rejected as why:
+        raise HTTPException(409, str(why)) from None
+
+
+class PriceNote(BaseModel):
+    text: str = ""
+
+
+@app.post("/api/services")
+def teach_services(body: PriceNote, code: str = ""):
+    """The owner adds or reprices services in their own words; Gemini reads the note. Answers {"saved": [...]}."""
+    _check_code(code)
+    try:
+        return flows.owner_services(body.text)
     except flows.Rejected as why:
         raise HTTPException(409, str(why)) from None

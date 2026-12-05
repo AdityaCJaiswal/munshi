@@ -1,4 +1,5 @@
 """The one place that calls Gemini: the prompt, the reply schema, retries and the fallback model."""
+import json
 import base64
 import time
 from typing import Literal
@@ -129,4 +130,44 @@ def ask(context: str, text: str, media: bytes | None = None, mime_type: str = ""
         except Exception as error:
             log("gemini_failed", severity="ERROR", model=model,
                 seconds=round(time.monotonic() - started, 2), error=repr(error))
+    return None
+
+
+PRICE_LIST_PROMPT = """\
+You turn a shop owner's note into the shop's price list. The note may be in English, Hindi,
+Marathi or Hinglish, for example "beard 50 rs, haircut 100 rs, facial 500 45 min".
+For every service the note names with a price, return:
+- name: short, as a customer would say it, first letter capital (for example "Beard trim").
+- price: whole rupees.
+- duration_min: the minutes the owner gives for it, or 0 if they give none.
+Never invent a service or a price. If the note names no service with a price, return an empty list.
+"""
+# Written by hand, not from a pydantic model: a nested model's schema uses $ref, a flat dict does not.
+_PRICE_LIST_SCHEMA = {
+    "type": "object",
+    "properties": {"services": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"name": {"type": "string"}, "price": {"type": "integer"}, "duration_min": {"type": "integer"}},
+        "required": ["name", "price", "duration_min"],
+    }}},
+    "required": ["services"],
+}
+
+
+def price_list(note: str) -> list[dict] | None:
+    """Turns the owner's own words into services: [{"name", "price", "duration_min"}]. None if both models fail."""
+    for model in (config.GEMINI_MODEL, config.GEMINI_FALLBACK_MODEL):
+        try:
+            interaction = _client.interactions.create(
+                model=model,
+                system_instruction=PRICE_LIST_PROMPT,
+                input=[{"type": "text", "text": note}],
+                response_format={"type": "text", "mime_type": "application/json", "schema": _PRICE_LIST_SCHEMA},
+                generation_config={"thinking_level": "low"},
+                store=False,
+            )
+            log("gemini_price_list", model=model, request=note, response=interaction.output_text)
+            return json.loads(interaction.output_text)["services"]
+        except Exception as error:  # same rule as ask(): any failure means "try the next model"
+            log("gemini_failed", severity="ERROR", model=model, error=repr(error))
     return None

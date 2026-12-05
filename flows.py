@@ -433,3 +433,30 @@ def owner_book(name: str, service: str, day: str, at: str) -> dict:
            "customer_phone": "", "customer_name": name.strip()[:60] or "Walk-in",
            "service": chosen["name"], "created_at": store.now()}, shop)
     return {"told": False}
+
+
+def owner_services(note: str) -> dict:
+    """Adds or reprices services from the owner's own words. Answers {"saved": the lines now on the price list}."""
+    found = gemini.price_list(note.strip()[:300]) if note.strip() else []
+    if found is None:
+        raise Rejected("Munshi could not read that just now. Please try again.")
+    shop = store.get_shop()
+    services = {s["name"].lower(): s for s in shop["services"]}
+    saved = []
+    for item in found:
+        name, price, minutes = " ".join(str(item.get("name", "")).split())[:40], item.get("price"), item.get("duration_min")
+        if not name or not isinstance(price, int) or not 0 < price <= 100_000:
+            continue
+        old = services.get(name.lower(), {})
+        # No usable duration from the owner: keep the one the service has, or half an hour for a new one.
+        if not isinstance(minutes, int) or minutes % slots.STEP or not slots.STEP <= minutes <= 240:
+            minutes = old.get("duration_min", 30)
+        services[name.lower()] = {"name": old.get("name", name), "price": price, "duration_min": minutes}
+        saved.append(f"{old.get('name', name)} ₹{price}, {minutes} min")
+    if not saved:
+        raise Rejected('No service with a price was found. Try "beard trim 50 rs, 15 minutes".')
+    if len(services) > 30:
+        raise Rejected("The price list is full (30 services), so nothing was added.")
+    store.save_shop({**shop, "services": list(services.values())})
+    log("owner_services", saved=saved)
+    return {"saved": saved}

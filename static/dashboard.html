@@ -36,8 +36,13 @@
   #live.down::before { background:#ffc857; }
 
   #notice { padding-block:1rem 0; font-weight:600; color:var(--bad); }
-  #notice:empty, #said:empty, .locked main, .locked #report, .locked #said { display:none; }
+  #notice:empty, #said:empty, .locked main, .locked #report, .locked #tally, .locked #said { display:none; }
   #report { padding-block:1.1rem 0; font-size:1.3rem; font-weight:600; line-height:1.35; }
+  #tally { display:grid; grid-template-columns:repeat(4, 1fr); gap:.75rem; margin-block:.9rem 0; }
+  #tally div { padding:.55rem .85rem; background:var(--page); border:1px solid var(--line); border-radius:6px; }
+  #tally dt { color:var(--soft); font-size:.85rem; font-weight:600; }
+  #tally dd { margin:0; color:var(--pen); font-size:1.7rem; font-weight:700; line-height:1.15; }
+  @media (max-width:640px) { #tally { grid-template-columns:repeat(2, 1fr); } }
   #said { padding-block:.35rem 0; font-weight:600; color:var(--ok); }
   #said.bad { color:var(--bad); }
   main { display:grid; gap:1.75rem; padding-block:1.1rem 3rem; }
@@ -83,6 +88,8 @@
   .add summary { width:fit-content; cursor:pointer; font-weight:600; color:var(--pen); }
   .add form { display:grid; grid-template-columns:repeat(auto-fit, minmax(8.5rem, 1fr)); align-items:end; gap:.6rem; margin-top:.6rem; }
   .add label { display:grid; gap:.15rem; font-size:.9rem; color:var(--soft); }
+  .add #teach { grid-template-columns:1fr; }
+  .menu { margin:.5rem 0 0; padding-left:1.2rem; }
 
   .chat { background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:.6rem; overflow:hidden; }
   .chat summary { position:relative; display:grid; gap:.1rem; padding:.7rem 2.2rem .7rem .9rem; cursor:pointer; list-style:none; }
@@ -135,6 +142,7 @@
 </header>
 <p id="notice" class="wrap" role="alert"></p>
 <p id="report" class="wrap"></p>
+<dl id="tally" class="wrap"></dl>
 <p id="said" class="wrap" role="status"></p>
 <main class="wrap">
   <section aria-labelledby="book-heading">
@@ -148,6 +156,15 @@
         <label>Day <input class="field" name="date" type="date" required></label>
         <label>Time <input class="field" name="time" type="time" step="900" required></label>
         <button class="act">Add to the register</button>
+      </form>
+    </details>
+    <details class="add" open>
+      <summary>Services and prices</summary>
+      <ul class="menu" id="menu"></ul>
+      <form id="teach">
+        <label>Tell Munshi a new service or price, in your own words
+          <input class="field" name="note" required maxlength="300" autocomplete="off" placeholder="beard 50 rs, hair colour 800 rs 1 hour"></label>
+        <button class="act">Add to the price list</button>
       </form>
     </details>
   </section>
@@ -203,10 +220,19 @@
   const told = did => data => data.told ? `${did}, and the customer has been told.` : `${did}. The customer was not told, so tell them yourself.`;
 
   // The munshi's report to the owner, in one line.
+  const open = state => state.days[0].bookings.filter(b => b.status === "booked" || b.status === "confirmed");
+  const needOwner = state => state.conversations.filter(c => c.call_requested || c.needs_attention || c.delivery_error).length;
+  // The same report as four figures: label, then number.
+  const tally = state => [
+    ["Booked today", open(state).length],
+    ["Confirmed", open(state).filter(b => b.status === "confirmed").length],
+    ["Awaiting confirmation", open(state).filter(b => b.status === "booked").length],
+    ["Chats that need you", needOwner(state)],
+  ];
   function report(state) {
-    const today = state.days[0].bookings.filter(b => b.status === "booked" || b.status === "confirmed");
+    const today = open(state);
     const next = today.find(b => !b.past);
-    const waiting = state.conversations.filter(c => c.call_requested || c.needs_attention).length;
+    const waiting = needOwner(state);
     const parts = [today.length ? `${today.length} appointment${today.length > 1 ? "s" : ""} today.` : "Nothing booked today yet."];
     if (next) parts.push(`Next is ${next.name} at ${next.time}.`);
     if (waiting) parts.push(`${waiting} chat${waiting > 1 ? "s need" : " needs"} you.`);
@@ -354,6 +380,11 @@
     document.title = state.shop + " | Munshi";
     $("shop").textContent = state.shop;
     $("now").textContent = state.now;
+    $("tally").replaceChildren(...tally(state).map(([label, count]) => {
+      const figure = el("div", "");
+      figure.append(el("dt", "", label), el("dd", "", String(count)));
+      return figure;
+    }));
     $("report").textContent = report(state);
     $("book").replaceChildren(...register(state.days));
     $("chats").replaceChildren(...(state.conversations.length
@@ -367,7 +398,8 @@
       return item;
     }));
     const add = $("add").elements;
-    if (!add.service.options.length) add.service.replaceChildren(...state.services.map(name => el("option", "", name)));
+    if (add.service.options.length !== state.services.length) add.service.replaceChildren(...state.services.map(name => el("option", "", name)));
+    $("menu").replaceChildren(...state.menu.map(s => el("li", "", `${s.name}: ₹${s.price}, ${s.minutes} min`)));
     add.date.min = state.today;
     add.date.max = state.until;
     if (!add.date.value) add.date.value = state.today;
@@ -381,6 +413,15 @@
     if (added) {
       add.who.value = add.time.value = "";
       document.activeElement.blur();  // a field left in focus would hold the page still
+    }
+  };
+
+  $("teach").onsubmit = async event => {
+    event.preventDefault();
+    const note = event.target.elements.note;
+    if (await act("/api/services", { text: note.value }, data => `On the price list now: ${data.saved.join("; ")}.`)) {
+      note.value = "";
+      document.activeElement.blur();
     }
   };
 
