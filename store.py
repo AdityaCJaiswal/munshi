@@ -119,12 +119,16 @@ def save_booking(fields: dict, booking_id: str | None = None) -> str:
 # --- reminders ---
 
 def due_reminders(lead_minutes: int) -> list[dict]:
-    """Active bookings that start within the lead time and have not been reminded."""
+    """Active bookings that start within the lead time and have not been reminded.
+
+    A booking the owner added for a walk-in has no customer to message, so it is left out.
+    """
     start = now()
     query = (db.collection("bookings")
              .where(filter=FieldFilter("start", ">=", start))
              .where(filter=FieldFilter("start", "<=", start + timedelta(minutes=lead_minutes))))
-    return [b for b in _rows(query.stream()) if not b["reminder_sent"] and b["status"] in slots.ACTIVE]
+    return [b for b in _rows(query.stream())
+            if not b["reminder_sent"] and b["status"] in slots.ACTIVE and b["customer_phone"]]
 
 
 @firestore.transactional

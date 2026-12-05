@@ -356,3 +356,80 @@ def note_delivery(status: dict) -> None:
         store.set_delivery_error(phone, (status.get("errors") or [{}])[0].get("title", "Unknown error"))
     elif status.get("status") == "delivered":
         store.set_delivery_error(phone, "")
+
+
+# --- the owner's own actions, from the dashboard ---
+
+# What the customer is told when the owner changes their booking. The booking's line follows.
+NOTICES = {
+    "en": {"cancelled": "The shop has cancelled your booking:", "moved": "The shop has moved your booking to:"},
+    "hi": {"cancelled": "दुकान ने आपकी बुकिंग रद्द कर दी है:", "moved": "दुकान ने आपकी बुकिंग का समय बदल दिया है:"},
+    "mr": {"cancelled": "दुकानाने तुमची बुकिंग रद्द केली आहे:", "moved": "दुकानाने तुमच्या बुकिंगची वेळ बदलली आहे:"},
+    "hinglish": {"cancelled": "Shop ne aapki booking cancel kar di hai:",
+                 "moved": "Shop ne aapki booking ka time badal diya hai:"},
+}
+OWNER_STATUSES = ("confirmed", "cancelled", "completed", "no_show")
+
+
+def owner_message(phone: str, text: str, role: str = "owner") -> None:
+    """Sends a message the customer did not ask for and, once it is sent, adds it to the chat.
+
+    Takes the customer's lock: a reply being prepared for them writes the whole message list
+    back, and would otherwise drop this turn.
+    """
+    with _locks[phone]:
+        chat.send_text(phone, text)
+        conv = store.get_conversation(phone)
+        store.save_conversation(phone, {"messages": conv["messages"] + [_turn(role, text)]})
+
+
+def _notify(booking: dict, what: str) -> bool:
+    """Tells the booking's customer what the owner did. False if nobody could be told."""
+    phone = booking["customer_phone"]
+    if not phone:
+        return False  # the owner added it for a walk-in or a phone call: there is no chat
+    try:
+        notices = NOTICES.get(store.get_conversation(phone)["language"], NOTICES["en"])
+        owner_message(phone, f"{notices[what]}\n{_line(booking)}", "assistant")
+        return True
+    except Exception:
+        log("owner_notice_failed", severity="ERROR", booking=booking["id"], error=traceback.format_exc())
+        return False
+
+
+def _live(booking_id: str) -> dict:
+    """The booking the owner picked, if it is still booked or confirmed."""
+    booking = store.get_booking(booking_id) if booking_id.isalnum() else None
+    if not booking or booking["status"] not in slots.ACTIVE:
+        raise Rejected("That booking is no longer open, so nothing was changed.")
+    return booking
+
+
+# ponytail: only an open booking can be changed, so a wrong tap on Done or Cancel has no undo
+# here. Add a "reopen" that runs the slot check if owners need it.
+def owner_status(booking_id: str, status: str) -> dict:
+    booking = _live(booking_id)
+    if status not in OWNER_STATUSES:
+        raise Rejected("Unknown status, so nothing was changed.")
+    store.set_booking_status(booking_id, status)
+    return {"told": status == "cancelled" and _notify(booking, "cancelled")}
+
+
+def owner_move(booking_id: str, day: str, at: str) -> dict:
+    """Moves a booking if the new time is free, then tells the customer."""
+    booking = _live(booking_id)
+    day, at = _when(day, at)
+    moved = {**booking, **_save({**store.booking_times(day, at, booking["duration_min"]),
+                                 "service": booking["service"]}, store.get_shop(), booking_id)}
+    return {"told": _notify(moved, "moved")}
+
+
+def owner_book(name: str, service: str, day: str, at: str) -> dict:
+    """A booking the owner takes themselves, for a walk-in or a phone call. No chat, so no reminder."""
+    shop = store.get_shop()
+    chosen = _service(shop, service)
+    day, at = _when(day, at)
+    _save({**store.booking_times(day, at, chosen["duration_min"]), "shop_id": config.SHOP_ID,
+           "customer_phone": "", "customer_name": name.strip()[:60] or "Walk-in",
+           "service": chosen["name"], "created_at": store.now()}, shop)
+    return {"told": False}

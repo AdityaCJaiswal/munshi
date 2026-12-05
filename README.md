@@ -17,7 +17,11 @@ Built on 5 December 2026 at GDG Pune's "Build with Gemini: Pune Metro Edition".
   shows this on the chat as "Reply not delivered", with Meta's reason. The WhatsApp code path is
   the same one Telegram uses.
 - **Dashboard.** `/dashboard?code=<access code>` shows the appointment register, every chat, and
-  the questions Munshi could not answer. The owner can switch Munshi off for one chat and take over.
+  the questions Munshi could not answer. The owner can also act from it:
+  - confirm a booking, mark it done or a no-show, cancel it, or move it to another free time
+    (the customer is told on their chat app);
+  - add a booking themselves, for a walk-in or a phone call;
+  - write to a customer in their chat, and switch Munshi off for one chat to take over.
 
 ## How a message is handled
 
@@ -89,5 +93,9 @@ once with the `X-Tasks-Secret` header to point the bot at the service.
 
 - One instance only: messages from one customer are kept in order by an in-process lock.
 - One shop per deployment (`SHOP_ID`).
-- The dashboard polls every 3 seconds, and its access code travels in the URL.
+- The dashboard polls every 3 seconds, and its access code travels in the URL. Everyone who has
+  the link gets the owner's controls too; there is no separate read-only view.
+- WhatsApp only allows a free-text message within 24 hours of the customer's last one, so the
+  owner's own messages and notices can fail there. Telegram has no such limit.
+- A booking closed from the dashboard (done, no-show, cancelled) cannot be reopened there.
 - Replies are text only. Photos are understood but not yet tested on a phone.

@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import traceback
 from datetime import datetime, timedelta, timezone
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
@@ -92,7 +93,7 @@ def connect_telegram(request: Request, x_tasks_secret: str = Header("")):
     return {"bot": telegram.connect(f"https://{request.url.hostname}/telegram")}
 
 
-# --- dashboard ---
+# --- dashboard: what the owner sees ---
 
 def _check_code(code: str) -> None:
     if not _same(code, config.DASHBOARD_CODE):
@@ -123,9 +124,11 @@ def state(code: str = ""):
     now = store.now()
     today = now.date()
     week = [today + timedelta(days=n) for n in range(8)]
+    shop = store.get_shop()
     by_day = {}
     for b in sorted(store.bookings_on([d.isoformat() for d in week]), key=lambda b: (b["date"], b["time"])):
         by_day.setdefault(b["date"], []).append({
+            "id": b["id"], "at": b["time"],
             "time": _clock(datetime.strptime(b["time"], "%H:%M")),
             "name": b["customer_name"], "service": b["service"], "status": b["status"],
             "past": b["date"] == today.isoformat() and b["time"] < now.strftime("%H:%M"),
@@ -134,8 +137,12 @@ def state(code: str = ""):
     conversations = sorted(store.all_conversations(),
                            key=lambda c: c.get("last_inbound_at") or oldest, reverse=True)
     return {
-        "shop": store.get_shop()["name"],
+        "shop": shop["name"],
         "now": f"{now:%A} {now.day} {now:%B}, {_clock(now)}",
+        # What the owner's own booking form may pick from: the services, and the days this page shows.
+        "services": [s["name"] for s in shop["services"]],
+        "today": today.isoformat(),
+        "until": week[-1].isoformat(),
         # Today always, then only the days of the coming week that have a booking.
         "days": [
             {
@@ -172,6 +179,18 @@ def state(code: str = ""):
     }
 
 
+# --- dashboard: what the owner does ---
+
+def _customer(public_id: str) -> str:
+    """The customer behind a chat's public ID."""
+    # ponytail: scans every conversation to match the public ID. Store the hash as a field
+    # and query it when there are thousands of conversations.
+    for conversation in store.all_conversations():
+        if _public_id(conversation["id"]) == public_id:
+            return conversation["id"]
+    raise HTTPException(404)
+
+
 class Pause(BaseModel):
     id: str
     paused: bool
@@ -180,10 +199,50 @@ class Pause(BaseModel):
 @app.post("/api/pause")
 def pause(body: Pause, code: str = ""):
     _check_code(code)
-    # ponytail: scans every conversation to match the public ID. Store the hash as a field
-    # and query it when there are thousands of conversations.
-    for conversation in store.all_conversations():
-        if _public_id(conversation["id"]) == body.id:
-            store.set_paused(conversation["id"], body.paused)
-            return {"ok": True}
-    raise HTTPException(404)
+    store.set_paused(_customer(body.id), body.paused)
+    return {"ok": True}
+
+
+class Message(BaseModel):
+    id: str
+    text: str
+
+
+@app.post("/api/message")
+def message(body: Message, code: str = ""):
+    """The owner writes to a customer themselves."""
+    _check_code(code)
+    customer, text = _customer(body.id), body.text.strip()[:1000]
+    if not text:
+        raise HTTPException(409, "Write a message first.")
+    try:
+        flows.owner_message(customer, text)
+    except Exception:
+        config.log("owner_message_failed", severity="ERROR", error=traceback.format_exc())
+        # A fixed sentence: the real error can name internal addresses and IDs, and this page is shown around.
+        raise HTTPException(502, "The message could not be sent, so it was not added to the chat.") from None
+    return {"ok": True}
+
+
+class BookingChange(BaseModel):
+    """No id: a new booking (name, service, date, time). With an id: a new status, or a new date and time."""
+    id: str = ""
+    status: str = ""
+    name: str = ""
+    service: str = ""
+    date: str = ""
+    time: str = ""
+
+
+@app.post("/api/booking")
+def change_booking(body: BookingChange, code: str = ""):
+    """The owner adds, closes or moves a booking. Answers {"told": whether the customer was messaged}."""
+    _check_code(code)
+    try:
+        if not body.id:
+            return flows.owner_book(body.name, body.service, body.date, body.time)
+        if body.status:
+            return flows.owner_status(body.id, body.status)
+        return flows.owner_move(body.id, body.date, body.time)
+    except flows.Rejected as why:
+        raise HTTPException(409, str(why)) from None

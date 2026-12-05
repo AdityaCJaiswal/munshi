@@ -21,6 +21,7 @@
   * { box-sizing:border-box; }
   body { margin:0; font:400 1rem/1.5 "Mukta", system-ui, sans-serif; color:var(--ink); background:var(--desk); }
   h1, h2, h3, p { margin:0; }
+  button, input, select { font:inherit; color:inherit; }
   .wrap { max-width:1180px; margin:0 auto; padding-inline:1.25rem; }
 
   header { position:relative; background:var(--cover); color:#fff; padding:1.1rem 0 1.5rem; }
@@ -35,13 +36,22 @@
   #live.down::before { background:#ffc857; }
 
   #notice { padding-block:1rem 0; font-weight:600; color:var(--bad); }
-  #notice:empty, .locked main, .locked #report { display:none; }
+  #notice:empty, #said:empty, .locked main, .locked #report, .locked #said { display:none; }
   #report { padding-block:1.1rem 0; font-size:1.3rem; font-weight:600; line-height:1.35; }
+  #said { padding-block:.35rem 0; font-weight:600; color:var(--ok); }
+  #said.bad { color:var(--bad); }
   main { display:grid; gap:1.75rem; padding-block:1.1rem 3rem; }
   @media (min-width:900px) { main { grid-template-columns:minmax(0,5fr) minmax(0,6fr); align-items:start; gap:2.25rem; } }
   h2 { font-size:1.1rem; font-weight:800; margin-bottom:.55rem; }
   section + section { margin-top:1.75rem; }
   .empty { color:var(--soft); }
+
+  /* The owner's own controls: plain fields and outlined buttons, quieter than the page they act on. */
+  .field { min-width:0; padding:.3rem .5rem; border:1px solid #aab1bf; border-radius:6px; background:#fff; }
+  .act { padding:.3rem .8rem; border:1.5px solid var(--pen); border-radius:6px; background:#fff; color:var(--pen); font-weight:600; line-height:1.3; cursor:pointer; }
+  .act.danger { border-color:var(--bad); color:var(--bad); }
+  .act:disabled { opacity:.5; cursor:default; }
+  .act:focus-visible, .field:focus-visible, .edit:focus-visible { outline:2px solid var(--pen); outline-offset:2px; }
 
   /* The register: time printed in the margin, the entry in the munshi's ballpoint, the status stamped. */
   .book { --gutter:5.2rem; border-radius:3px; overflow:hidden;
@@ -54,7 +64,7 @@
   .none span { color:var(--soft); }
   .time { padding-right:.7rem; text-align:right; font-size:.95rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--soft); white-space:nowrap; }
   .line { display:flex; justify-content:space-between; align-items:center; gap:.6rem; padding:.4rem .9rem .3rem; }
-  .who { font:400 1.15rem/1.3 var(--hand); color:var(--pen); overflow-wrap:anywhere; }
+  .who { margin-right:auto; font:400 1.15rem/1.3 var(--hand); color:var(--pen); overflow-wrap:anywhere; }
   .who b { display:block; font-size:1.3rem; }
   .stamp { flex:none; padding:.05rem .45rem; border:1.5px solid; border-radius:3px; rotate:-3deg; font-size:.78rem; font-weight:800; letter-spacing:.03em; color:var(--pen); }
   .confirmed .stamp { color:var(--ok); }
@@ -66,6 +76,13 @@
   .fresh .who { animation:write 1.1s ease-out; }
   @keyframes write { from { clip-path:inset(0 100% 0 0); } }
   @media (prefers-reduced-motion:reduce) { .fresh .who { animation:none; } }
+  .edit { flex:none; padding:.2rem .1rem; border:0; background:none; color:var(--soft); font-size:.85rem; font-weight:600; text-decoration:underline; cursor:pointer; }
+  .tools div { grid-column:2; display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; padding:.2rem .9rem .75rem; }
+  .tools form { display:flex; flex-wrap:wrap; flex-basis:100%; gap:.45rem; }
+  .add { margin-top:.9rem; }
+  .add summary { width:fit-content; cursor:pointer; font-weight:600; color:var(--pen); }
+  .add form { display:grid; grid-template-columns:repeat(auto-fit, minmax(8.5rem, 1fr)); align-items:end; gap:.6rem; margin-top:.6rem; }
+  .add label { display:grid; gap:.15rem; font-size:.9rem; color:var(--soft); }
 
   .chat { background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:.6rem; overflow:hidden; }
   .chat summary { position:relative; display:grid; gap:.1rem; padding:.7rem 2.2rem .7rem .9rem; cursor:pointer; list-style:none; }
@@ -84,10 +101,13 @@
   .thread { display:grid; gap:.35rem; padding:.8rem .9rem; background:#efeae2; }
   .msg { justify-self:start; max-width:86%; padding:.35rem .6rem .2rem; border-radius:2px 10px 10px 10px; background:#fff;
          box-shadow:0 1px 0 rgb(0 0 0 / .1); white-space:pre-wrap; overflow-wrap:anywhere; }
-  .msg.assistant { justify-self:end; border-radius:10px 2px 10px 10px; background:#d9fdd3; }
+  .msg.out { justify-self:end; border-radius:10px 2px 10px 10px; background:#d9fdd3; }
+  .msg.owner { background:#fdf0c8; }  /* the owner's own words, in the ledger's cream, apart from Munshi's green */
   .msg small { display:block; text-align:right; font-size:.72rem; color:var(--soft); }
   .undelivered { justify-self:end; max-width:86%; text-align:right; font-size:.85rem; font-weight:600; color:var(--bad); }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .say { display:flex; gap:.5rem; padding:.6rem .9rem; border-top:1px solid var(--line); }
+  .say .field { flex:1; }
   .reply { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.6rem .9rem; border-top:1px solid var(--line); font-size:.95rem; }
   .switch { appearance:none; flex:none; position:relative; width:2.6rem; height:1.5rem; margin:0; border-radius:999px; background:#b3b9c5; cursor:pointer; transition:background .15s; }
   .switch::after { content:""; position:absolute; inset:.15rem auto .15rem .15rem; width:1.2rem; border-radius:50%; background:#fff; transition:translate .15s; }
@@ -115,10 +135,21 @@
 </header>
 <p id="notice" class="wrap" role="alert"></p>
 <p id="report" class="wrap"></p>
+<p id="said" class="wrap" role="status"></p>
 <main class="wrap">
   <section aria-labelledby="book-heading">
     <h2 id="book-heading">Appointments</h2>
     <div class="book" id="book"></div>
+    <details class="add">
+      <summary>Add a booking yourself</summary>
+      <form id="add">
+        <label>Name <input class="field" name="who" required maxlength="60" autocomplete="off"></label>
+        <label>Service <select class="field" name="service" required></select></label>
+        <label>Day <input class="field" name="date" type="date" required></label>
+        <label>Time <input class="field" name="time" type="time" step="900" required></label>
+        <button class="act">Add to the register</button>
+      </form>
+    </details>
   </section>
   <div>
     <section aria-labelledby="chats-heading">
@@ -139,9 +170,12 @@
   const LANGUAGES = { mr: "Marathi", hi: "Hindi", en: "English", hinglish: "Hinglish" };
   const STAMPS = { booked: "Booked", confirmed: "Confirmed", cancelled: "Cancelled", completed: "Done", no_show: "No-show" };
   const openChats = new Set();
-  let shown = "";      // the state on screen, as text: a poll that changes nothing redraws nothing
+  const drafts = new Map();  // half-written messages by chat, so a redraw keeps them
+  let state = null;    // the state on screen
+  let shown = "";      // the same, as text: a poll that changes nothing redraws nothing
   let written = null;  // bookings already on the page, so only a new one gets written in
   let known = null;    // chats already on the page, so a new one opens by itself
+  let editing = "";    // the booking whose controls are open
   const $ = id => document.getElementById(id);
 
   function el(tag, className, text) {
@@ -150,6 +184,23 @@
     if (text != null) node.textContent = text;
     return node;
   }
+
+  // Sends one of the owner's actions. True if the server did it; otherwise says why not.
+  async function act(path, body, done) {
+    const response = await fetch(path + query, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    const data = response ? await response.json().catch(() => ({})) : {};
+    const ok = Boolean(response && response.ok);
+    $("said").className = ok ? "wrap" : "wrap bad";
+    $("said").textContent = ok ? done(data)
+      : typeof data.detail === "string" ? data.detail : "That did not go through, so nothing was changed.";
+    if (ok) await refresh(true);
+    return ok;
+  }
+  const told = did => data => data.told ? `${did}, and the customer has been told.` : `${did}. The customer was not told, so tell them yourself.`;
 
   // The munshi's report to the owner, in one line.
   function report(state) {
@@ -160,6 +211,38 @@
     if (next) parts.push(`Next is ${next.name} at ${next.time}.`);
     if (waiting) parts.push(`${waiting} chat${waiting > 1 ? "s need" : " needs"} you.`);
     return parts.join(" ");
+  }
+
+  // The controls under one open booking: close it with a status, or move it.
+  function tools(b, date) {
+    const status = (label, value, done, ask) => {
+      const button = el("button", value === "cancelled" ? "act danger" : "act", label);
+      button.type = "button";
+      button.onclick = () => { if (!ask || confirm(ask)) act("/api/booking", { id: b.id, status: value }, done); };
+      return button;
+    };
+    const box = el("div");
+    if (b.status === "booked") box.append(status("Confirm", "confirmed", () => "Confirmed."));
+    box.append(
+      status("Done", "completed", () => "Marked as done."),
+      status("No-show", "no_show", () => "Marked as a no-show."),
+      status("Cancel booking", "cancelled", told("Cancelled"), `Cancel ${b.name}'s ${b.service} at ${b.time}?`));
+
+    const move = el("form"), day = el("input", "field"), time = el("input", "field");
+    day.type = "date"; day.value = date; day.min = state.today; day.max = state.until; day.required = true;
+    day.setAttribute("aria-label", "New day");
+    time.type = "time"; time.step = 900; time.value = b.at; time.required = true;
+    time.setAttribute("aria-label", "New time");
+    move.append(day, time, el("button", "act", "Move"));
+    move.onsubmit = event => {
+      event.preventDefault();
+      act("/api/booking", { id: b.id, date: day.value, time: time.value }, told("Moved"));
+    };
+    box.append(move);
+
+    const row = el("div", "tools");
+    row.append(box);
+    return row;
   }
 
   function register(days) {
@@ -181,8 +264,17 @@
         who.append(el("b", "", b.name), b.service);
         const line = el("span", "line");
         line.append(who, el("span", "stamp", STAMPS[b.status] || b.status));
+        const open = b.status === "booked" || b.status === "confirmed";  // only an open booking can be changed
+        if (open) {
+          const edit = el("button", "edit", editing === b.id ? "Close" : "Change");
+          edit.type = "button";
+          edit.setAttribute("aria-expanded", editing === b.id);
+          edit.onclick = () => { editing = editing === b.id ? "" : b.id; render(state); };
+          line.append(edit);
+        }
         row.append(el("span", "time", b.time), line);
         rows.push(row);
+        if (open && editing === b.id) rows.push(tools(b, day.date));
       }
     }
     written = keys;
@@ -191,6 +283,7 @@
 
   function chat(c) {
     const card = el("details", "chat");
+    card.dataset.chat = c.id;
     card.open = openChats.has(c.id);
     card.ontoggle = () => card.open ? openChats.add(c.id) : openChats.delete(c.id);
 
@@ -207,12 +300,30 @@
 
     const thread = el("div", "thread");
     for (const m of c.messages) {
-      const munshi = m.role === "assistant";
-      const bubble = el("p", munshi ? "msg assistant" : "msg");
-      bubble.append(el("span", "sr", munshi ? "Munshi: " : "Customer: "), m.text, el("small", "", m.time));
+      const owner = m.role === "owner", out = owner || m.role === "assistant";
+      const bubble = el("p", owner ? "msg out owner" : out ? "msg out" : "msg");
+      bubble.append(el("span", "sr", owner ? "You: " : out ? "Munshi: " : "Customer: "), m.text,
+                    el("small", "", owner ? "You, " + m.time : m.time));
       thread.append(bubble);
     }
     if (c.delivery_error) thread.append(el("p", "undelivered", "WhatsApp did not deliver the last reply. Meta's reason: " + c.delivery_error));
+
+    // The owner's own message to this customer.
+    const say = el("form", "say"), draft = el("input", "field"), send = el("button", "act", "Send");
+    draft.type = "text"; draft.maxLength = 1000; draft.autocomplete = "off";
+    draft.placeholder = `Write to ${c.name} yourself`;
+    draft.setAttribute("aria-label", `Message to ${c.name}`);
+    draft.value = drafts.get(c.id) || "";
+    draft.oninput = () => drafts.set(c.id, draft.value);
+    say.append(draft, send);
+    say.onsubmit = async event => {
+      event.preventDefault();
+      if (!draft.value.trim()) return;
+      send.disabled = true;
+      const sent = await act("/api/message", { id: c.id, text: draft.value }, () => (drafts.delete(c.id), "Sent."));
+      if (sent) document.querySelector(`[data-chat="${c.id}"] .say input`)?.focus();  // the card was redrawn
+      else send.disabled = false;
+    };
 
     const label = el("label", "reply", "Munshi replies in this chat");
     const box = el("input", "switch");
@@ -226,15 +337,18 @@
         body: JSON.stringify({ id: c.id, paused: !box.checked }),
       }).then(response => response.ok, () => false);
       if (!saved) box.checked = !box.checked;
-      refresh();
+      refresh(true);
     };
     label.append(box);
 
-    card.append(summary, thread, label);
+    card.append(summary, thread, say, label);
     return card;
   }
 
-  function render(state) {
+  function render(next) {
+    state = next;
+    // The chat whose message box has the caret: the caret is put back after the redraw.
+    const typing = document.activeElement?.matches(".say input") ? document.activeElement.closest("[data-chat]").dataset.chat : "";
     state.conversations.forEach((c, i) => { if (known ? !known.has(c.id) : i === 0) openChats.add(c.id); });
     known = new Set(state.conversations.map(c => c.id));
     document.title = state.shop + " | Munshi";
@@ -245,13 +359,30 @@
     $("chats").replaceChildren(...(state.conversations.length
       ? state.conversations.map(chat)
       : [el("p", "empty", "No chats yet. Message the shop on WhatsApp or Telegram to start one.")]));
+    if (typing) document.querySelector(`[data-chat="${typing}"] .say input`)?.focus();
     $("asked-section").hidden = !state.unanswered.length;
     $("asked").replaceChildren(...state.unanswered.map(u => {
       const item = el("li", "", u.question);
       item.append(el("small", "", `${u.phone}, ${u.when}`));
       return item;
     }));
+    const add = $("add").elements;
+    if (!add.service.options.length) add.service.replaceChildren(...state.services.map(name => el("option", "", name)));
+    add.date.min = state.today;
+    add.date.max = state.until;
+    if (!add.date.value) add.date.value = state.today;
   }
+
+  $("add").onsubmit = async event => {
+    event.preventDefault();
+    const add = event.target.elements, name = add.who.value.trim();
+    const added = await act("/api/booking", { name, service: add.service.value, date: add.date.value, time: add.time.value },
+                            () => `${name} is in the register.`);
+    if (added) {
+      add.who.value = add.time.value = "";
+      document.activeElement.blur();  // a field left in focus would hold the page still
+    }
+  };
 
   function live(text, down) {
     if ($("live").textContent === text) return;
@@ -259,7 +390,14 @@
     $("live").className = down ? "down" : "";
   }
 
-  async function refresh() {
+  // True while the owner is typing or picking a date: a redraw would take the field out of their hands.
+  // An empty message box does not count, so a chat keeps updating while the caret waits in it.
+  const busy = () => {
+    const field = document.activeElement;
+    return Boolean(field?.matches("input:not(.switch), select")) && !(field.matches(".say input") && !field.value);
+  };
+
+  async function refresh(force) {
     try {
       const response = await fetch("/api/state" + query);
       if (response.status === 403) {
@@ -271,8 +409,10 @@
       }
       if (!response.ok) throw new Error(response.status);
       const text = await response.text();
-      if (text !== shown) render(JSON.parse(shown = text));
-      live("Live");
+      // While a field is in use the page waits and says so; `shown` stays behind, so the next poll redraws.
+      const held = text !== shown && force !== true && busy();
+      if (text !== shown && !held) render(JSON.parse(shown = text));
+      live(held ? "Paused while you type" : "Live", held);
     } catch (error) {
       live("Reconnecting", true);
     }
@@ -280,7 +420,7 @@
 
   // ponytail: every open page re-reads all chats every 3 seconds. Fine for one shop and a few
   // viewers; switch to a short server-side cache or Firestore listeners if many people watch.
-  const timer = setInterval(refresh, 3000);
+  const timer = setInterval(() => refresh(), 3000);
   refresh();
 </script>
 </body>
