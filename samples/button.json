@@ -1,0 +1,21 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [{
+    "id": "0",
+    "changes": [{
+      "field": "messages",
+      "value": {
+        "messaging_product": "whatsapp",
+        "metadata": {"display_phone_number": "15550000000", "phone_number_id": "0"},
+        "contacts": [{"profile": {"name": "Test Customer"}, "wa_id": "REPLAY_FROM"}],
+        "messages": [{
+          "from": "REPLAY_FROM",
+          "id": "REPLAY_ID",
+          "timestamp": "1796380000",
+          "type": "interactive",
+          "interactive": {"type": "button_reply", "button_reply": {"id": "REPLAY_BUTTON", "title": "Confirm"}}
+        }]
+      }
+    }]
+  }]
+}

@@ -1,0 +1,7 @@
+# Once this file exists, gcloud stops reading .gitignore, so secrets must be listed here too.
+.env
+.git/
+.gitignore
+.gcloudignore
+.venv/
+__pycache__/
